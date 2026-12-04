@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Recommendation service (item-item CF)</title>
+<style>body{background:#0a192f;color:#ccd6f6;font:14px/1.5 monospace;max-width:1050px;margin:24px auto;padding:0 16px}a{color:#64ffda}select,button{font:inherit;background:#112240;color:#ccd6f6;border:1px solid #233554;border-radius:4px;padding:5px}button{color:#64ffda;border-color:#64ffda;cursor:pointer}small{color:#8892b0}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.card{background:#112240;border:1px solid #233554;border-radius:6px;padding:8px}.card.liked{border-color:#64ffda}.card.disliked{opacity:.5}.card b{display:block}.tag{color:#8892b0;font-size:12px}h3{margin:18px 0 6px}</style>
+<a href="https://princ09.github.io/projects.html">&larr; Projects</a> · <a href="https://github.com/princ09/recommendation-item-cf">Code</a>
+<h1>Recommendation service (item-item collaborative filtering)</h1>
+<p>A small storefront. Like or dislike items and the recommendations change: items are scored by how similar they are (adjusted cosine over 300 synthetic shoppers' ratings) to what you liked, and each result says why. Runs entirely in your browser.</p>
+<p>Shopper: <select id="who"><option value="new">New visitor (no history)</option></select> <button id="reset">Clear my ratings</button> <small id="eval"></small></p>
+<h3>Recommended for you</h3><div class="grid" id="recs"></div>
+<h3>Catalog</h3><div class="grid" id="cat"></div>
+<h3 id="simh"></h3><div class="grid" id="sim"></div>
+<script type="module">
+import {Recommender,syntheticRatings,CATALOG,evaluate} from './engine.js';
+const $=id=>document.getElementById(id);
+const R=syntheticRatings(1,300),model=new Recommender(R);
+const ev=evaluate(R,10);$('eval').textContent=`Offline check (synthetic data, leave-one-out, top 10): hit rate ${(ev.hitRateCF*100).toFixed(0)}% vs ${(ev.hitRatePopularity*100).toFixed(0)}% for "most popular"`;
+const personas={'Alex (outdoors fan)':[[0,5],[3,5],[6,4],[7,5]],'Sam (kitchen + books)':[[11,5],[13,5],[15,4],[31,5],[32,4]],'Priya (tech)':[[20,5],[21,4],[25,5]]};
+for(const k of Object.keys(personas)){const o=document.createElement('option');o.value=k;o.textContent=k;$('who').appendChild(o)}
+let prof=new Map(),focus=null;
+const load=()=>{prof=new Map(personas[$('who').value]||[]);focus=null;draw()};
+function card(it,extra=''){const r=prof.get(it.id);return `<div class="card ${r>=4?'liked':r<=2?'disliked':''}"><span class="tag">${it.group}</span><b>${it.name}</b>${extra}<div><button data-l="${it.id}">Like</button> <button data-d="${it.id}">Dislike</button> <button data-s="${it.id}">Similar</button></div></div>`}
+function draw(){
+ $('recs').innerHTML=model.recommend(prof,8).map(r=>card(CATALOG[r.id],`<small>${r.reason}</small>`)).join('');
+ $('cat').innerHTML=CATALOG.map(it=>card(it)).join('');
+ $('simh').textContent=focus==null?'':`Customers who liked "${CATALOG[focus].name}" also liked`;
+ $('sim').innerHTML=focus==null?'':model.similar(focus,5).map(s=>card(CATALOG[s.id],`<small>similarity ${s.sim.toFixed(2)}</small>`)).join('');
+}
+document.body.addEventListener('click',e=>{const t=e.target;if(t.dataset.l!=null)prof.set(+t.dataset.l,5);else if(t.dataset.d!=null)prof.set(+t.dataset.d,1);else if(t.dataset.s!=null)focus=+t.dataset.s;else return;draw()});
+$('who').onchange=load;$('reset').onclick=()=>{prof=new Map();focus=null;draw()};
+load();
+</script></html>
